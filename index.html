@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>Mine Legends</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+body{margin:0;font-family:sans-serif;background:#0f172a;color:#fff;display:flex;justify-content:center;align-items:center;height:100vh}
+.app{width:100%;max-width:420px;background:#020617;border-radius:18px;padding:12px}
+.stats{display:flex;justify-content:space-between;background:#020617;padding:8px;border-radius:10px}
+.mine{width:150px;height:150px;border-radius:50%;background:#22c55e;margin:12px auto;display:flex;align-items:center;justify-content:center;font-size:42px;cursor:pointer}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tabs button{flex:1;border:none;border-radius:8px;padding:6px;background:#1e293b;color:white}
+.box{display:none;margin-top:6px}
+.box.active{display:block}
+.card{background:#1e293b;border-radius:10px;padding:8px;margin-bottom:6px}
+.skin{padding:6px;border-radius:6px;background:#020617;margin-top:4px;cursor:pointer}
+.skin.active{background:#22c55e;color:black}
+.progress{background:#1e293b;border-radius:6px;overflow:hidden;height:12px}
+.bar{background:#22c55e;height:100%;width:0%}
+</style>
+</head>
+
+<body>
+<div class="app">
+<h3 style="text-align:center">⛏ Mine Legends</h3>
+
+<div class="stats">
+  <div>💰 <span id="coin">0</span></div>
+  <div>⭐ Lv <span id="level">0</span></div>
+</div>
+
+<div class="progress"><div id="xpbar" class="bar"></div></div>
+
+<div id="char" style="text-align:center;font-size:38px">👷</div>
+<div id="pick" class="mine" onclick="mine()">⛏</div>
+
+<div class="tabs">
+<button onclick="tab('up')">⬆️</button>
+<button onclick="tab('quest')">📜</button>
+<button onclick="tab('shop')">🏪</button>
+<button onclick="tab('skin')">🎨</button>
+<button onclick="tab('rank')">🏆</button>
+<button onclick="tab('info')">ℹ️</button>
+<button onclick="tab('dev')">📩</button>
+</div>
+
+<div id="up" class="box active">
+<div class="card">
+Power: <span id="power">1</span><br>
+<button onclick="upgrade()">Upgrade (<span id="pCost">10</span>)</button>
+</div>
+<div class="card">
+<button onclick="buyAuto()">Auto Mine (50)</button>
+</div>
+</div>
+
+<div id="quest" class="box"></div>
+
+<div id="shop" class="box">
+<div class="card">🎁 Daily Reward <button onclick="daily()">Claim</button></div>
+<div class="card">⚡ Booster (200) <button onclick="booster()">Use</button></div>
+<div class="card">🧿 Relic (500) <button onclick="relic()">Buy</button></div>
+</div>
+
+<div id="skin" class="box">
+<div class="card"><b>👷 Skins</b>
+<div class="skin active" onclick="setChar('👷',this)">👷 Default</div>
+<div class="skin" onclick="buyChar('🤖',300,this)">🤖 Robot</div>
+<div class="skin" onclick="buyChar('🧙',600,this)">🧙 Wizard</div>
+<div class="skin" onclick="buyChar('🦸',1000,this)">🦸 Hero</div>
+<div class="skin" onclick="buyChar('👑',2000,this)">👑 King</div>
+</div>
+
+<div class="card"><b>⛏ Pickaxes</b>
+<div class="skin active" onclick="setPick('⛏',this)">⛏ Default</div>
+<div class="skin" onclick="buyPick('💎',400,this)">💎 Diamond</div>
+<div class="skin" onclick="buyPick('🔥',800,this)">🔥 Fire</div>
+<div class="skin" onclick="buyPick('⚡',1200,this)">⚡ Thunder</div>
+<div class="skin" onclick="buyPick('🌈',2000,this)">🌈 Rainbow</div>
+</div>
+</div>
+
+<div id="rank" class="box"><div class="card" id="rankList"></div></div>
+<div id="info" class="box"><div class="card" id="infoBox"></div></div>
+
+<div id="dev" class="box">
+<div class="card">
+👤 سازنده:<br>
+<a href="https://t.me/ImMr_Mmd" target="_blank">@ImMr_Mmd</a><br><br>
+📣 کانال گیم:<br>
+<a href="https://t.me/Im_Irooni" target="_blank">@Im_Irooni</a>
+</div>
+</div>
+
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+
+const uid = tg.initDataUnsafe?.user?.id || 'guest';
+const key = 'mine_'+uid;
+
+let d = JSON.parse(localStorage.getItem(key));
+if(!d){
+  const name = prompt("اسم پلیر؟") || "Miner";
+  d = {
+    name, coin:0, power:1, level:0, xp:0,
+    pCost:10, auto:false, chars:['👷'], picks:['⛏'],
+    char:'👷', pick:'⛏', lastDaily:'', quests:{}
+  };
+}
+
+function save(){localStorage.setItem(key,JSON.stringify(d));render();}
+
+function mine(){
+  d.coin += d.power;
+  d.xp += d.power;
+  levelCheck();
+  save();
+}
+
+function levelCheck(){
+  let need = (d.level+1)*50;
+  if(d.xp >= need){
+    d.level++;
+    d.xp = 0;
+    alert('🎉 Level Up!');
+  }
+}
+
+function upgrade(){
+  if(d.coin>=d.pCost){
+    d.coin-=d.pCost;
+    d.power++;
+    d.pCost*=2;
+    save();
+  }
+}
+
+function buyAuto(){
+  if(!d.auto && d.coin>=50){
+    d.coin-=50;
+    d.auto=true;
+    setInterval(()=>{mine();},2000);
+  }
+}
+
+function daily(){
+  const t=new Date().toDateString();
+  if(d.lastDaily!==t){
+    d.lastDaily=t;
+    d.coin+=100;
+    save();
+  } else alert('امروز گرفتی');
+}
+
+function booster(){
+  if(d.coin>=200){
+    d.coin-=200;
+    d.power*=2;
+    setTimeout(()=>{d.power/=2;save();},30000);
+    save();
+  }
+}
+
+function relic(){
+  if(d.coin>=500){
+    d.coin-=500;
+    d.power++;
+    save();
+  }
+}
+
+function buyChar(c,p,el){
+  if(d.coin>=p && !d.chars.includes(c)){
+    d.coin-=p; d.chars.push(c); setChar(c,el); save();
+  }
+}
+function setChar(c,el){
+  d.char=c; document.getElementById('char').innerText=c;
+  document.querySelectorAll('.skin').forEach(x=>x.classList.remove('active'));
+  el.classList.add('active');
+}
+function buyPick(p,v,el){
+  if(d.coin>=v && !d.picks.includes(p)){
+    d.coin-=v; d.picks.push(p); setPick(p,el); save();
+  }
+}
+function setPick(p,el){
+  d.pick=p; document.getElementById('pick').innerText=p;
+  el.classList.add('active');
+}
+
+function tab(id){
+  document.querySelectorAll('.box').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function render(){
+  coin.innerText=d.coin;
+  level.innerText=d.level;
+  power.innerText=d.power;
+  pCost.innerText=d.pCost;
+  char.innerText=d.char;
+  pick.innerText=d.pick;
+  xpbar.style.width=(d.xp/((d.level+1)*50))*100+'%';
+  infoBox.innerHTML=`👤 ${d.name}<br>💰 ${d.coin}<br>⭐ ${d.level}<br>⚡ ${d.power}`;
+}
+render();
+</script>
+</body>
+</html>
